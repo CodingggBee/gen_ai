@@ -8,12 +8,21 @@ cd /home/user/app || exit 1
 # Fallback to 7860 if PORT is not set (HF standard)
 PORT=${PORT:-7860}
 
-echo "Starting Uvicorn on port $PORT"
+echo "Starting Gunicorn on port $PORT"
 
-# We use 'exec' so Uvicorn becomes the primary process (PID 1)
-exec uvicorn main:app \
-     --host 0.0.0.0 \
-     --port "$PORT" \
+# We use 'exec' so Gunicorn becomes the primary process (PID 1),
+# allowing it to receive termination signals properly.
+exec gunicorn \
      --workers 1 \
+     --worker-class uvicorn.workers.UvicornWorker \
+     --bind 0.0.0.0:$PORT \
+     --timeout 900 \
+     --graceful-timeout 120 \
+     --keep-alive 120 \
+     --max-requests 100 \
+     --max-requests-jitter 20 \
+     --threads 1 \
+     --access-logfile - \
+     --error-logfile - \
      --log-level info \
-     --timeout-keep-alive 900
+     main:app
