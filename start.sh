@@ -26,6 +26,14 @@
 # Hugging Face Spaces sets the PORT environment variable to 7860 by default
 
 # Fallback to 7860 if PORT is not set (HF standard)
+#!/bin/bash
+# Startup script for Hugging Face Spaces deployment
+# Hugging Face Spaces sets the PORT environment variable to 7860 by default
+
+# Navigate to app directory
+cd /home/user/app || exit 1
+
+# Fallback to 7860 if PORT is not set (HF standard)
 PORT=${PORT:-7860}
 
 echo "Starting Gunicorn on port $PORT"
