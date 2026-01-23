@@ -160,7 +160,8 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     PORT=7860 \
-    HOME=/home/user
+    HOME=/home/user \
+    CHROMA_DB_PATH=/home/user/app/chroma_data
 
 # ============================================================================
 # SYSTEM DEPENDENCIES
@@ -168,6 +169,7 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
     build-essential \
+    sed \
     git \
     && rm -rf /var/lib/apt/lists/* && \
     apt-get clean
@@ -176,7 +178,6 @@ RUN apt-get update && \
 # USER SETUP
 # ============================================================================
 RUN useradd -m -u 1000 user
-# Set the working directory to the user's home
 WORKDIR $HOME/app
 
 # ============================================================================
@@ -190,21 +191,24 @@ RUN pip install --upgrade pip setuptools wheel && \
 # ============================================================================
 # APPLICATION CODE & STORAGE PREPARATION
 # ============================================================================
-# Copy everything as the user
 COPY --chown=user . .
 
-# CRITICAL: Create the data folder and ensure it is writable by the user
+# Fix line endings and permissions
+RUN sed -i 's/\r$//' start.sh && \
+    chmod +x start.sh
+
+# Create data directory
 RUN mkdir -p $HOME/app/chroma_data && \
     chown -R user:user $HOME/app/chroma_data && \
     chmod -R 777 $HOME/app/chroma_data
 
-# Ensure the start script is executable
-RUN chmod +x $HOME/app/start.sh
-
 # ============================================================================
 # RUNTIME
 # ============================================================================
+USER user
+
 ENV PATH="$HOME/.local/bin:$PATH"
 EXPOSE 7860
 
-CMD ["./start.sh"]
+# Use absolute path
+CMD ["/home/user/app/start.sh"]
