@@ -416,20 +416,20 @@ class RAGService:
 
     def get_uploaded_documents(self):
         """Returns a list of uploaded documents with their IDs and filenames."""
-        # Ensure metadata is loaded from ChromaDB if not already loaded
-        if not hasattr(self, '_metadata_loaded') or not self._metadata_loaded:
-            try:
-                # If vector store is already initialized, load metadata directly
-                if hasattr(self, '_vector_store_instance') and self._vector_store_instance is not None:
-                    self._load_existing_document_metadata()
-                    self._metadata_loaded = True
-                else:
-                    # Initialize vector store which will trigger metadata loading
-                    self.get_vector_store()
-            except Exception as e:
-                print(f"Warning: Could not load document metadata: {e}")
-                # Return empty list if metadata can't be loaded
-                return []
+        # Always reload metadata from ChromaDB to ensure we have the latest list of documents
+        # This is important because documents may have been ingested in previous service instances
+        try:
+            # Initialize vector store (if not already done)
+            self.get_vector_store()
+            
+            # Always reload metadata from ChromaDB to get the complete list
+            self._load_existing_document_metadata()
+            self._metadata_loaded = True
+            
+        except Exception as e:
+            print(f"Warning: Could not load document metadata: {e}")
+            # Return what we have in memory, even if incomplete
+            return [{"id": doc_id, "filename": metadata["filename"]} for doc_id, metadata in self.document_metadata.items()]
         
         return [{"id": doc_id, "filename": metadata["filename"]} for doc_id, metadata in self.document_metadata.items()]
 
