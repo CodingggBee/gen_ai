@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: genai-doc-assistant-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.10"
+      # PORT is automatically set by Render, don't override it
+      # Add your GROQ_API_KEY in Render dashboard under Environment variables
+      # Optional: Set EMBEDDING_MODEL and LLM_MODEL if you want to override defaults
+    healthCheckPath: /health-check
+    region: oregon
+    # Auto-deploy from main branch (optional - configure in Render dashboard)
+    # branch: main
