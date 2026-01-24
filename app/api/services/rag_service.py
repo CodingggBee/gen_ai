@@ -246,10 +246,6 @@ class RAGService:
 
     # This is the method you are adding
     def ingest_document(self, file_path: str, filename: str):
-        """
-        Ingest document with memory-safe batch processing.
-        Splits large documents into batches to prevent OOM on free tier.
-        """
         print(f"Starting ingestion for document: {file_path}")
 
         # Calculate content hash to check for duplicates FIRST
@@ -267,7 +263,7 @@ class RAGService:
         documents = self._load_document_by_type(file_path, file_type)
         print(f"Loaded {len(documents)} document pages")
 
-        # Split the document into chunks using config constants
+        # Split the document into chunks
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=CHUNK_SIZE, 
             chunk_overlap=CHUNK_OVERLAP
@@ -284,28 +280,30 @@ class RAGService:
         total_chunks = len(docs_chunks)
         print(f"Split document into {total_chunks} chunks")
 
-        # Ingest chunks in batches to prevent memory overflow on free tier
+        # --- BATCHED INGESTION START ---
         try:
-            print("---Ingesting document chunks into ChromaDB (batch processing)---")
+            print(f"--- Starting Ingestion into ChromaDB (Batch Mode) ---")
             
-            # Batch size: ingest in groups of 50 chunks (≈2.5MB per batch)
-            batch_size = 50
-            total_batches = (total_chunks + batch_size - 1) // batch_size
-            
-            for batch_idx in range(0, total_chunks, batch_size):
-                batch_end = min(batch_idx + batch_size, total_chunks)
-                batch_chunks = docs_chunks[batch_idx:batch_end]
-                batch_num = (batch_idx // batch_size) + 1
+            # Batch size of 50 is safe for HF Spaces (16GB RAM)
+            batch_size = 50 
+            vector_store = self.get_vector_store()
+
+            for i in range(0, total_chunks, batch_size):
+                batch = docs_chunks[i : i + batch_size]
+                current_batch_num = (i // batch_size) + 1
+                total_batches = (total_chunks + batch_size - 1) // batch_size
                 
-                print(f"Ingesting batch {batch_num}/{total_batches} ({len(batch_chunks)} chunks)...")
-                self.get_vector_store().add_documents(batch_chunks)
-                print(f"✓ Batch {batch_num} completed")
-            
+                print(f"Ingesting batch {current_batch_num}/{total_batches} (Chunks {i} to {min(i + batch_size, total_chunks)})...")
+                
+                # This triggers the embedding model for just 50 chunks
+                vector_store.add_documents(batch)
+                
+                print(f"✓ Batch {current_batch_num} completed")
+
             print("Document ingested successfully")
             
-            # Store document metadata with bounds check
+            # Store document metadata
             if len(self.document_metadata) >= MAX_DOCUMENTS_IN_MEMORY:
-                # Remove oldest document if limit exceeded
                 oldest_id = next(iter(self.document_metadata))
                 del self.document_metadata[oldest_id]
             
@@ -313,11 +311,9 @@ class RAGService:
             self.content_hashes[content_hash] = filename
             
             return total_chunks
-            
+
         except Exception as e:
-            print(f"Error during ingestion: {e}")
-            import traceback
-            traceback.print_exc()
+            print(f"Error during ingestion: {str(e)}")
             raise
 
     # This is the method you are adding
