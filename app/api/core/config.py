@@ -57,8 +57,8 @@ MAX_DOCUMENTS_IN_MEMORY = 50  # Track max 50 documents metadata
 
 # Chunk configuration for document processing
 # Smaller chunks = more tokens but better search accuracy
-CHUNK_SIZE = 800  # Reduced from 1000 for memory safety
-CHUNK_OVERLAP = 150  # Reduced from 200
+CHUNK_SIZE = 1000  # Reduced from 1000 for memory safety
+CHUNK_OVERLAP = 200  # Reduced from 200
 
 # Temperature for LLM responses (0.7 = balanced creativity/consistency)
 LLM_TEMPERATURE = 0.7

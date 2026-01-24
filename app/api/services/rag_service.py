@@ -246,6 +246,10 @@ class RAGService:
 
     # This is the method you are adding
     def ingest_document(self, file_path: str, filename: str):
+        """
+        Ingest document with memory-safe batch processing.
+        Splits large documents into batches to prevent OOM on free tier.
+        """
         print(f"Starting ingestion for document: {file_path}")
 
         # Calculate content hash to check for duplicates FIRST
@@ -263,7 +267,7 @@ class RAGService:
         documents = self._load_document_by_type(file_path, file_type)
         print(f"Loaded {len(documents)} document pages")
 
-        # Split the document into chunks using config constants (reduced from 1000/200 for memory)
+        # Split the document into chunks using config constants
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=CHUNK_SIZE, 
             chunk_overlap=CHUNK_OVERLAP
@@ -276,14 +280,27 @@ class RAGService:
             chunk.metadata["document_id"] = document_id
             chunk.metadata["filename"] = filename
             chunk.metadata["content_hash"] = content_hash
-        print("docs_chunks: ", docs_chunks[0])
-        chunk_count = len(docs_chunks)
-        print(f"Split document into {len(docs_chunks)} chunks")
+        
+        total_chunks = len(docs_chunks)
+        print(f"Split document into {total_chunks} chunks")
 
-        # Ingest chunk into the vector store (uses lazy-loaded embeddings)
+        # Ingest chunks in batches to prevent memory overflow on free tier
         try:
-            print("---Ingesting document chunks into ChromaDB---")
-            self.get_vector_store().add_documents(docs_chunks)
+            print("---Ingesting document chunks into ChromaDB (batch processing)---")
+            
+            # Batch size: ingest in groups of 50 chunks (≈2.5MB per batch)
+            batch_size = 50
+            total_batches = (total_chunks + batch_size - 1) // batch_size
+            
+            for batch_idx in range(0, total_chunks, batch_size):
+                batch_end = min(batch_idx + batch_size, total_chunks)
+                batch_chunks = docs_chunks[batch_idx:batch_end]
+                batch_num = (batch_idx // batch_size) + 1
+                
+                print(f"Ingesting batch {batch_num}/{total_batches} ({len(batch_chunks)} chunks)...")
+                self.get_vector_store().add_documents(batch_chunks)
+                print(f"✓ Batch {batch_num} completed")
+            
             print("Document ingested successfully")
             
             # Store document metadata with bounds check
@@ -295,9 +312,12 @@ class RAGService:
             self.document_metadata[document_id] = {"filename": filename, "content_hash": content_hash}
             self.content_hashes[content_hash] = filename
             
-            return len(docs_chunks)
+            return total_chunks
+            
         except Exception as e:
-            print(f"Error during ingestion:{e}")
+            print(f"Error during ingestion: {e}")
+            import traceback
+            traceback.print_exc()
             raise
 
     # This is the method you are adding
